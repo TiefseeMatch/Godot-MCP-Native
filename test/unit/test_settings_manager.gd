@@ -63,3 +63,12 @@ func test_config_file_name_is_mcp_settings():
 
 func test_config_section_is_settings():
 	assert_eq(_sm.config_section, "settings", "Config section should be 'settings'")
+
+func test_project_token_loader_requires_a_nonempty_token():
+	var token_path: String = "user://managed_mcp_token_test"
+	var file: FileAccess = FileAccess.open(token_path, FileAccess.WRITE)
+	file.store_string("project-token-0123456789\n")
+	file.close()
+	assert_eq(_sm.load_project_token_from_path(token_path), "project-token-0123456789")
+	DirAccess.remove_absolute(token_path)
+	assert_eq(_sm.load_project_token_from_path(token_path), "")

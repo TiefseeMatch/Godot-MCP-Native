@@ -13,8 +13,12 @@ func test_registration_populates_shared_registry() -> void:
 	var registry: ToolRegistry = _core.get_tool_registry()
 	assert_not_null(registry.get_tool("echo"))
 
-func test_supplementary_tool_is_cli_allowed_without_mcp_visibility() -> void:
+func test_disabled_supplementary_tool_is_hidden_from_cli_and_mcp() -> void:
 	_core.register_tool("advanced_echo", "Advanced echo", {"type": "object", "properties": {}}, Callable(self, "_echo"), {}, {"readOnlyHint": true}, "supplementary", "Test-Advanced")
 	var definition: ToolDefinition = _core.get_tool_registry().get_tool("advanced_echo")
 	assert_false(definition.policy.mcp_visible)
+	assert_false(definition.policy.cli_allowed)
+	_core.set_tool_enabled("advanced_echo", true)
+	definition = _core.get_tool_registry().get_tool("advanced_echo")
+	assert_true(definition.policy.mcp_visible)
 	assert_true(definition.policy.cli_allowed)

@@ -32,6 +32,24 @@ func test_project_settings_no_filter():
 	}
 	assert_eq(settings.size(), 2, "Without filter should return all settings")
 
+func test_set_editor_plugin_enabled_is_idempotent_for_active_mcp_plugin():
+	var project_tools: RefCounted = load("res://addons/godot_mcp/tools/project_tools_native.gd").new()
+	var result: Dictionary = project_tools._tool_set_editor_plugin_enabled({
+		"plugin": "godot_mcp",
+		"enabled": true
+	})
+	assert_eq(result.get("plugin", ""), "godot_mcp")
+	assert_true(result.get("enabled", false))
+	assert_false(result.get("changed", true))
+
+func test_set_editor_plugin_enabled_rejects_unknown_plugin():
+	var project_tools: RefCounted = load("res://addons/godot_mcp/tools/project_tools_native.gd").new()
+	var result: Dictionary = project_tools._tool_set_editor_plugin_enabled({
+		"plugin": "definitely_missing_plugin",
+		"enabled": true
+	})
+	assert_has(result, "error")
+
 func test_resource_extensions():
 	var extensions: Array = [
 		".tres", ".res", ".png", ".jpg", ".jpeg", ".webp", ".svg",

@@ -91,6 +91,23 @@ func test_set_remote_config():
 	assert_eq(_http_server._allow_remote, true, "Allow remote should be true")
 	assert_eq(_http_server._cors_origin, "http://localhost:3000", "CORS origin should be set")
 
+func test_local_only_server_binds_to_loopback():
+	_http_server.set_remote_config(false)
+	assert_eq(_http_server._listen_address(), "127.0.0.1", "Local-only mode should bind to loopback")
+	_http_server.set_remote_config(true)
+	assert_eq(_http_server._listen_address(), "*", "Remote mode should bind to all interfaces")
+
+func test_cli_requests_use_the_bearer_auth_manager():
+	var auth: McpAuthManager = McpAuthManager.new()
+	auth.set_token("test-token-0123456789")
+	auth.set_enabled(true)
+	_http_server.set_auth_manager(auth)
+	assert_false(_http_server._cli_request_authorized({}), "Missing CLI token should be rejected")
+	assert_true(
+		_http_server._cli_request_authorized({"authorization": "Bearer test-token-0123456789"}),
+		"Matching CLI token should be accepted"
+	)
+
 func test_max_request_size_constant():
 	assert_eq(_http_server.MAX_REQUEST_SIZE, 1024 * 1024, "Max request size should be 1MB")
 

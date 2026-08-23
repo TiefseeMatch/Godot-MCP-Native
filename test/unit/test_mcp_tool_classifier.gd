@@ -11,13 +11,13 @@ func after_each():
 func test_classifier_initializes():
 	assert_ne(_classifier, null, "Classifier should initialize")
 
-func test_all_155_tools_registered():
+func test_all_156_tools_registered():
 	var all_tools: Array = _classifier.get_all_tools()
-	assert_eq(all_tools.size(), 155, "Should have exactly 155 tools registered")
+	assert_eq(all_tools.size(), 156, "Should have exactly 156 tools registered")
 
 func test_core_tools_count_within_limit():
 	var core_tools: Array = _classifier.get_core_tools()
-	assert_eq(core_tools.size(), 30, "Should have exactly 30 core tools")
+	assert_eq(core_tools.size(), 31, "Should have exactly 31 core tools")
 
 func test_supplementary_tools_count():
 	var supp_tools: Array = _classifier.get_supplementary_tools()
@@ -30,6 +30,9 @@ func test_get_tool_category_create_node():
 func test_get_tool_category_execute_editor_script():
 	var cat: String = _classifier.get_tool_category("execute_editor_script")
 	assert_eq(cat, "core", "execute_editor_script should be core")
+
+func test_set_editor_plugin_enabled_is_core():
+	assert_true(_classifier.is_core_tool("set_editor_plugin_enabled"), "Plugin activation should be a core bootstrap tool")
 
 func test_get_tool_category_unknown():
 	var cat: String = _classifier.get_tool_category("non_existent_tool")
@@ -216,7 +219,7 @@ func test_is_supplementary_tool():
 	assert_true(_classifier.is_supplementary_tool("audit_project_health"), "audit_project_health should be supplementary")
 
 func test_get_core_max_count():
-	assert_eq(_classifier.get_core_max_count(), 30, "Core max count should be 30")
+	assert_eq(_classifier.get_core_max_count(), 31, "Core max count should be 31")
 
 func test_get_all_categories():
 	var cats: Array = _classifier.get_all_categories()
