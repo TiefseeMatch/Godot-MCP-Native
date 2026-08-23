@@ -24,8 +24,11 @@ fn explicit_url_wins_over_environment() {
 #[test]
 fn explicit_url_bypasses_the_project_token_contract() {
     let project_dir = tempfile::tempdir().unwrap();
-    fs::write(project_dir.path().join("project.godot"), "config/name=\"Explicit Route\"\n")
-        .unwrap();
+    fs::write(
+        project_dir.path().join("project.godot"),
+        "config/name=\"Explicit Route\"\n",
+    )
+    .unwrap();
 
     Command::cargo_bin("gdmcp")
         .unwrap()

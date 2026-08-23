@@ -27,9 +27,8 @@ impl Config {
     pub fn load(cli: &Cli) -> Result<Self, CliError> {
         let file = load_file_config()?;
         let project_path = resolve_project_path(cli);
-        let explicit_endpoint = cli.url.is_some()
-            || env::var("GODOT_MCP_URL").is_ok()
-            || file.url.is_some();
+        let explicit_endpoint =
+            cli.url.is_some() || env::var("GODOT_MCP_URL").is_ok() || file.url.is_some();
         let base_url = cli
             .url
             .clone()
