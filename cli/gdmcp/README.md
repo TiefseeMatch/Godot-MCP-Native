@@ -38,7 +38,7 @@ Packaging runs locked Rust checks and writes only the final archive to `dist/`. 
 
 ## Platform validation
 
-Windows PowerShell development, packaging, and release installation flows are validated. The POSIX shell scripts for Linux and macOS are included but have not been end-to-end validated yet.
+This managed release publishes and validates the Windows x86-64 package only.
 
 ## Discover
 
@@ -94,9 +94,12 @@ gdmcp --json nodes delete /root/Main/Enemy --apply
 gdmcp --json scripts replace res://player.gd --content-file player.gd --apply
 ```
 
-Configuration precedence is command line, environment, CLI config file,
-project MCP settings, then defaults. When run from a Godot project directory,
-`gdmcp` reads `user://mcp_settings.cfg` and uses its configured HTTP port.
-Use `--project-path` when the current directory is not the project, and
-`--godot-user-data-dir` when Godot uses a custom user-data root. Tokens are
-read from environment variables and are never printed by `doctor`.
+When run from a managed Godot project directory, `gdmcp` reads the bearer token
+from `.gdmcp/token` and connects to `http://127.0.0.1:9080`. Use
+`--project-path` when the current directory is not the project. A missing or
+short project token is a configuration error before any request is sent.
+
+An explicit `--url`, `GODOT_MCP_URL`, or CLI `config.toml` URL selects an
+unmanaged endpoint and does not require a project token. For those routes,
+provide authentication through `GODOT_MCP_TOKEN` or `--token-env` when the
+server requires it. Tokens are never printed by `doctor`.

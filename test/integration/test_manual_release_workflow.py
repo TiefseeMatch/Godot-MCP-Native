@@ -7,6 +7,12 @@ WORKFLOW = REPO_ROOT / ".github" / "workflows" / "manual-gdmcp-release.yml"
 
 
 class ManualReleaseWorkflowTests(unittest.TestCase):
+    def test_release_accepts_the_managed_prerelease_version(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+
+        self.assertIn("(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?", text)
+        self.assertIn("Expected two validated release assets", text)
+
     def test_actions_artifact_names_include_release_version(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
 

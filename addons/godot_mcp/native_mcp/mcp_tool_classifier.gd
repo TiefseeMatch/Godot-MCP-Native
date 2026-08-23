@@ -1,7 +1,7 @@
 class_name MCPToolClassifier
 extends RefCounted
 
-const CORE_MAX_COUNT: int = 30
+const CORE_MAX_COUNT: int = 31
 
 var _tool_classifications: Dictionary = {}
 
@@ -78,6 +78,7 @@ func _build_classifications() -> void:
 		{"name": "assert_runtime_condition", "category": "supplementary", "group": "Debug-Advanced"},
 		{"name": "get_project_info", "category": "core", "group": "Project"},
 		{"name": "get_project_settings", "category": "core", "group": "Project"},
+		{"name": "set_editor_plugin_enabled", "category": "core", "group": "Project"},
 		{"name": "list_project_resources", "category": "core", "group": "Project"},
 		{"name": "create_resource", "category": "supplementary", "group": "Project-Advanced"},
 		{"name": "get_project_structure", "category": "supplementary", "group": "Project-Advanced"},

@@ -22,7 +22,9 @@ static func from_legacy(tool: Variant) -> ToolDefinition:
 	definition.category = str(tool.category)
 	definition.group = str(tool.group)
 	definition.policy = ToolPolicy.from_metadata(definition.category, definition.annotations)
-	definition.policy.mcp_visible = bool(tool.enabled)
+	var enabled: bool = bool(tool.enabled)
+	definition.policy.mcp_visible = enabled
+	definition.policy.cli_allowed = enabled
 	return definition
 
 func is_valid() -> bool:

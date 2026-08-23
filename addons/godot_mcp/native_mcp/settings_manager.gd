@@ -3,6 +3,7 @@ extends "res://addons/godot_mcp/native_mcp/config_manager.gd"
 
 const CONFIG_FILE_NAME: String = "mcp_settings.cfg"
 const SECTION_SETTINGS: String = "settings"
+const PROJECT_TOKEN_PATH: String = "res://.gdmcp/token"
 
 const DEFAULT_SETTINGS: Dictionary = {
 	"transport_mode": "http",
@@ -34,3 +35,18 @@ func load_settings() -> Dictionary:
 
 func save_settings(settings: Dictionary) -> bool:
 	return save_config(settings)
+
+func load_project_token() -> String:
+	return load_project_token_from_path(PROJECT_TOKEN_PATH)
+
+func load_project_token_from_path(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var token: String = file.get_as_text().strip_edges()
+	file.close()
+	if token.length() < 16:
+		return ""
+	return token

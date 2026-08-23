@@ -4,7 +4,7 @@
 
 ![Godot 版本](https://img.shields.io/badge/Godot-4.x-blue?logo=godot-engine)
 ![许可证](https://img.shields.io/badge/License-MIT-green)
-![版本](https://img.shields.io/badge/Version-1.0.8-brightgreen)
+![版本](https://img.shields.io/badge/Version-1.0.8--tiefsee.1-brightgreen)
 
 一个强大的 Godot 引擎插件，通过模型上下文协议 (MCP) 集成 AI 助手（如 Claude 等）。让 AI 可以直接通过自然语言读取和修改您的 Godot 项目——场景、脚本、节点和资源。
 
@@ -13,18 +13,18 @@
 - **完整项目访问**：AI 助手可以读取和修改脚本、场景、节点和资源
 - **原生实现**：无需 Node.js 依赖——完全在 Godot 中运行
 - **实时编辑**：直接在编辑器中应用 AI 建议
-- **全面的工具集**（155 个工具——30 核心 + 125 补充）：
+- **全面的工具集**（156 个工具——31 核心 + 125 补充）：
   - **节点工具**（9 核心 + 11 高级）：创建、修改、管理场景节点，复制、移动、重命名，锚点预设，信号连接，组管理，批量操作，场景审计
-  - **脚本工具**（7 核心 + 8 高级）：编辑、分析、创建、附加、验证 GDScript 文件，执行脚本，文件搜索，符号索引，定义和引用查找
+  - **脚本工具**（7 核心 + 7 高级）：编辑、分析、创建、附加、验证 GDScript 文件，执行脚本，文件搜索，符号索引，定义和引用查找
   - **场景工具**（4 核心 + 4 高级）：操作场景结构、保存场景、列出/打开/关闭场景标签页，项目场景列表
   - **编辑器工具**（4 核心 + 12 高级）：控制编辑器功能、截图、信号检查、文件系统重载，节点/文件选择，导出管理，属性检查器
   - **调试工具**（3 核心 + 68 高级）：日志、调试会话、断点、栈帧/变量读取、性能分析器、运行时探针，动画/音频/着色器/瓦片地图运行时控制，调试执行控制
-  - **项目工具**（3 核心 + 23 高级）：访问项目设置、列出资源、创建资源，运行测试、管理输入映射、检查自动加载/全局类，资源诊断与健康审计
+  - **项目工具**（4 核心 + 23 高级）：访问项目设置、管理已安装编辑器插件、列出资源、创建资源，运行测试、管理输入映射、检查自动加载/全局类，资源诊断与健康审计
 
 ## 🖥️ gdmcp CLI（Agent 优先接口）
 
 对于有 Shell 访问权限的编程代理（Codex、Claude Code、Cursor），**gdmcp CLI**
-是与 Godot MCP 交互的推荐方式。CLI 不会将所有 155 个工具 Schema 加载到模型上下文中，
+是与 Godot MCP 交互的推荐方式。CLI 不会将所有 156 个工具 Schema 加载到模型上下文中，
 而是使用渐进式发现——约 33 个领域命令用于常见操作，按需获取补充工具的 Schema。
 
 ```bash
@@ -36,7 +36,7 @@ gdmcp --json nodes properties set /root/Player --property speed --value 300
 ```
 
 **安装**：打开 Godot 编辑器 → MCP 面板 → **CLI Tools** 标签页，或从
-[GitHub Releases](https://github.com/yurineko73/Godot-MCP-Native/releases) 下载。
+[GitHub Releases](https://github.com/TiefseeMatch/Godot-MCP-Native/releases) 下载。
 完整文档见 [CLI README](https://github.com/yurineko73/Godot-MCP-Native/blob/main/cli/gdmcp/README.md) 和 [CLI Reference](https://github.com/yurineko73/Godot-MCP-Native/blob/main/docs/current/gdmcp-cli-reference.md)。
 
 **Skill**：从 [skills/gdmcp/](https://github.com/yurineko73/Godot-MCP-Native/blob/main/skills/gdmcp) 安装配套 Codex Skill，教你的代理使用 CLI 工作流。
@@ -77,18 +77,9 @@ gdmcp --json nodes properties set /root/Player --property speed --value 300
 ```bash
 godot --editor --path /path/to/project -- --mcp-server
 ```
-面板中修改的设置会保存到 `user://mcp_settings.cfg`。无头 `--mcp-server` 模式会**读取并应用此文件**，因此你在编辑器 UI 中配置的 `http_port` / `transport_mode` / 认证等选项在无头运行时同样生效。
-
-若要**并行运行多个实例**（多个项目，或隔离的测试实例），可通过命令行参数按实例覆盖端口——命令行参数优先级高于配置文件：
-```bash
-godot --editor --path /path/to/projectA -- --mcp-server --mcp-port=9080
-godot --editor --path /path/to/projectB -- --mcp-server --mcp-port=19081
-```
-
-| 参数 | 取值 | 作用 |
-| --- | --- | --- |
-| `--mcp-port=N` | `1024`–`65535` | 覆盖 `http_port`（超出范围的值将被忽略） |
-| `--mcp-transport=MODE` | `http` \| `stdio` | 覆盖 `transport_mode`（未知值将被忽略） |
+受管项目必须提供 `res://.gdmcp/token`。插件固定在回环地址的 `9080`
+端口启动 HTTP 服务，启用 Bearer 认证并自动启动。同一时间只能有一个受管
+Godot 项目占用该端口。
 
 ### 连接 Claude Desktop
 
@@ -357,9 +348,10 @@ url = "http://localhost:9080/mcp"
 - `update-runtime-audio-bus` - 更新运行时音频总线
 - `get-runtime-screenshot` - 捕获运行时视口截图
 
-### Project (3 核心 + 23 高级)
+### Project (4 核心 + 23 高级)
 - `get-project-info` - 获取项目信息
 - `get-project-settings` - 获取项目设置
+- `set-editor-plugin-enabled` - 启用或禁用已安装的编辑器插件
 - `list-project-resources` - 列出项目资源
 - `create-resource` - 创建新资源
 - `get-project-structure` - 获取项目目录结构

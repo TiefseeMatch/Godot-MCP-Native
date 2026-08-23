@@ -4,7 +4,7 @@
 
 ![Godot Version](https://img.shields.io/badge/Godot-4.x-blue?logo=godot-engine)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-1.0.8-brightgreen)
+![Version](https://img.shields.io/badge/Version-1.0.8--tiefsee.1-brightgreen)
 
 A powerful Godot Engine plugin that integrates AI assistants (Claude, etc.) via the Model Context Protocol (MCP). Enable AI to directly read and modify your Godot projects - scenes, scripts, nodes, and resources - all through natural language.
 
@@ -13,13 +13,13 @@ A powerful Godot Engine plugin that integrates AI assistants (Claude, etc.) via 
 - **Full Project Access**: AI assistants can read and modify scripts, scenes, nodes, and resources
 - **Native Implementation**: No Node.js dependency required - runs entirely within Godot
 - **Real-time Editing**: Apply AI suggestions directly in the editor
-- **Comprehensive Tool Set** (155 tools — 30 core + 125 supplementary):
+- **Comprehensive Tool Set** (156 tools — 31 core + 125 supplementary):
   - **Node Tools** (9 core + 11 advanced): Create, modify, manage scene nodes, duplicate, move, rename, signal connections, anchor presets, group management, batch operations, scene auditing
-  - **Script Tools** (7 core + 8 advanced): Edit, analyze, create, attach, validate GDScript and C# files, execute scripts, search in files, symbol indexing, definition & reference lookup
+  - **Script Tools** (7 core + 7 advanced): Edit, analyze, create, attach, validate GDScript and C# files, execute scripts, search in files, symbol indexing, definition & reference lookup
   - **Scene Tools** (4 core + 4 advanced): Manipulate scene structure, save scenes, list/open/close scene tabs, project scene listing
   - **Editor Tools** (4 core + 12 advanced): Control editor functionality, screenshot, signal inspection, filesystem reload, node/file selection, export management, property inspector
   - **Debug Tools** (3 core + 68 advanced): Logging, debugger sessions, breakpoints, stack/variable inspection, profilers, runtime probe, animation/audio/shader/tilemap runtime control, debug execution control, await_scene_ready
-  - **Project Tools** (3 core + 23 advanced): Access project settings, list resources, create resources, run tests, manage input mappings, inspect autoloads/global classes, resource diagnostics & health audit
+  - **Project Tools** (4 core + 23 advanced): Access project settings, manage installed editor plugins, list resources, create resources, run tests, manage input mappings, inspect autoloads/global classes, resource diagnostics & health audit
 
 ## 🖥️ gdmcp CLI
 
@@ -324,9 +324,10 @@ Implement a day/night cycle system with dynamic lighting
 - `update-runtime-audio-bus` - Update runtime audio bus
 - `get-runtime-screenshot` - Capture runtime viewport screenshot
 
-### Project (3 core + 23 advanced)
+### Project (4 core + 23 advanced)
 - `get-project-info` - Get project information
 - `get-project-settings` - Get project settings
+- `set-editor-plugin-enabled` - Enable or disable an installed editor plugin
 - `list-project-resources` - List project resources
 - `create-resource` - Create a new resource
 - `get-project-structure` - Get project directory structure

@@ -25,6 +25,7 @@ func _get_editor_interface() -> EditorInterface:
 func register_tools(server_core: RefCounted) -> void:
 	_register_get_project_info(server_core)
 	_register_get_project_settings(server_core)
+	_register_set_editor_plugin_enabled(server_core)
 	_register_list_project_tests(server_core)
 	_register_run_project_test(server_core)
 	_register_run_project_tests(server_core)
@@ -179,6 +180,67 @@ func _tool_get_project_settings(params: Dictionary) -> Dictionary:
 		"settings": settings,
 		"count": setting_count
 	}
+
+# ============================================================================
+# set_editor_plugin_enabled - manage an installed editor plugin
+# ============================================================================
+
+func _register_set_editor_plugin_enabled(server_core: RefCounted) -> void:
+	var tool_name: String = "set_editor_plugin_enabled"
+	var description: String = "Enable or disable an installed Godot editor plugin by its addons directory name."
+	var input_schema: Dictionary = {
+		"type": "object",
+		"properties": {
+			"plugin": {
+				"type": "string",
+				"description": "Plugin directory name under res://addons, such as godot_mcp."
+			},
+			"enabled": {"type": "boolean"}
+		},
+		"required": ["plugin", "enabled"]
+	}
+	var output_schema: Dictionary = {
+		"type": "object",
+		"properties": {
+			"plugin": {"type": "string"},
+			"enabled": {"type": "boolean"},
+			"changed": {"type": "boolean"}
+		}
+	}
+	var annotations: Dictionary = {
+		"readOnlyHint": false,
+		"destructiveHint": true,
+		"idempotentHint": true,
+		"openWorldHint": false
+	}
+	server_core.register_tool(tool_name, description, input_schema,
+						  Callable(self, "_tool_set_editor_plugin_enabled"),
+						  output_schema, annotations,
+						  "core", "Project")
+
+func _tool_set_editor_plugin_enabled(params: Dictionary) -> Dictionary:
+	var plugin: String = str(params.get("plugin", "")).strip_edges()
+	if plugin.is_empty():
+		return {"error": "Missing required parameter: plugin"}
+	if not params.has("enabled"):
+		return {"error": "Missing required parameter: enabled"}
+	if plugin == "." or plugin == ".." or plugin.contains("/") or plugin.contains("\\"):
+		return {"error": "plugin must be a directory name under res://addons"}
+	var plugin_config: String = "res://addons/" + plugin + "/plugin.cfg"
+	if not FileAccess.file_exists(plugin_config):
+		return {"error": "Editor plugin not found: " + plugin_config}
+	var editor_interface: EditorInterface = _get_editor_interface()
+	if editor_interface == null:
+		return {"error": "Editor interface not available"}
+	var enabled: bool = bool(params["enabled"])
+	var current: bool = editor_interface.is_plugin_enabled(plugin)
+	if current == enabled:
+		return {"plugin": plugin, "enabled": enabled, "changed": false}
+	editor_interface.set_plugin_enabled(plugin, enabled)
+	var actual: bool = editor_interface.is_plugin_enabled(plugin)
+	if actual != enabled:
+		return {"error": "Godot did not apply the requested plugin state: " + plugin}
+	return {"plugin": plugin, "enabled": actual, "changed": true}
 
 # ============================================================================
 # project input actions - 项目级 InputMap
