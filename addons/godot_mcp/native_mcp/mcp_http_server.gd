@@ -30,7 +30,13 @@ func _dispatch_cli_request(peer: StreamPeerTCP, parsed: Dictionary) -> void:
 	if not _allow_remote and not _is_loopback(peer):
 		_send_cli_error(peer, 403, "REMOTE_CLI_DISABLED", "CLI API accepts loopback requests only")
 		return
+	if not _cli_request_authorized(parsed.get("headers", {})):
+		_send_cli_error(peer, 401, "UNAUTHORIZED", "A valid Bearer token is required")
+		return
 	call_deferred("_handle_cli_request_on_main", peer, parsed)
+
+func _cli_request_authorized(headers: Dictionary) -> bool:
+	return _auth_manager == null or _auth_manager.validate_request(headers)
 
 func _handle_cli_request_on_main(peer: StreamPeerTCP, parsed: Dictionary) -> void:
 	if _cli_api_handler == null:

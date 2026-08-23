@@ -23,37 +23,17 @@ struct FileConfig {
     token_env: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct GodotMcpSettings {
-    transport_mode: Option<TransportMode>,
-    http_port: Option<u16>,
-}
-
-impl Default for GodotMcpSettings {
-    fn default() -> Self {
-        Self {
-            transport_mode: Some(TransportMode::Http),
-            http_port: Some(9080),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TransportMode {
-    Http,
-    Stdio,
-}
-
 impl Config {
     pub fn load(cli: &Cli) -> Result<Self, CliError> {
         let file = load_file_config()?;
-        let godot_settings = load_godot_mcp_settings(cli)?;
+        let project_path = resolve_project_path(cli);
+        let explicit_endpoint =
+            cli.url.is_some() || env::var("GODOT_MCP_URL").is_ok() || file.url.is_some();
         let base_url = cli
             .url
             .clone()
             .or_else(|| env::var("GODOT_MCP_URL").ok())
             .or(file.url)
-            .or_else(|| godot_settings_base_url(godot_settings))
             .unwrap_or_else(|| "http://127.0.0.1:9080".to_string())
             .trim_end_matches('/')
             .to_string();
@@ -62,12 +42,25 @@ impl Config {
                 "URL must start with http:// or https://".to_string(),
             ));
         }
+
         let token_env = cli
             .token_env
             .clone()
             .or(file.token_env)
             .unwrap_or_else(|| "GODOT_MCP_TOKEN".to_string());
-        let token = env::var(token_env).ok().filter(|value| !value.is_empty());
+        let environment_token = env::var(token_env).ok().filter(|value| !value.is_empty());
+        let token = match environment_token {
+            Some(token) => Some(token),
+            None if explicit_endpoint => None,
+            None => load_project_token(project_path.as_deref())?,
+        };
+        if project_path.is_some() && !explicit_endpoint && token.is_none() {
+            return Err(CliError::Configuration(
+                "managed Godot projects require .gdmcp/token; run godot-addons init --apply"
+                    .to_string(),
+            ));
+        }
+
         let timeout_seconds = cli
             .timeout
             .or_else(|| {
@@ -85,16 +78,6 @@ impl Config {
     }
 }
 
-fn godot_settings_base_url(settings: Option<GodotMcpSettings>) -> Option<String> {
-    let settings = settings?;
-    if settings.transport_mode != Some(TransportMode::Http) {
-        return None;
-    }
-    settings
-        .http_port
-        .map(|port| format!("http://127.0.0.1:{port}"))
-}
-
 fn load_file_config() -> Result<FileConfig, CliError> {
     let Some(project_dirs) = ProjectDirs::from("dev", "GodotMCP", "gdmcp") else {
         return Ok(FileConfig::default());
@@ -107,174 +90,66 @@ fn load_file_config() -> Result<FileConfig, CliError> {
     toml::from_str(&content).map_err(|error| CliError::Configuration(error.to_string()))
 }
 
-fn load_godot_mcp_settings(cli: &Cli) -> Result<Option<GodotMcpSettings>, CliError> {
-    let project_path = cli
-        .project_path
+fn resolve_project_path(cli: &Cli) -> Option<PathBuf> {
+    cli.project_path
         .clone()
         .or_else(|| env::var_os("GODOT_MCP_PROJECT_PATH").map(PathBuf::from))
         .or_else(|| {
             let current = env::current_dir().ok()?;
             current.join("project.godot").is_file().then_some(current)
-        });
+        })
+}
+
+fn load_project_token(project_path: Option<&Path>) -> Result<Option<String>, CliError> {
     let Some(project_path) = project_path else {
         return Ok(None);
     };
-    let project_name = read_project_name(&project_path)?;
-    let Some(project_name) = project_name else {
-        return Ok(None);
-    };
-    let user_data_dir = cli
-        .godot_user_data_dir
-        .clone()
-        .or_else(|| env::var_os("GODOT_USER_DATA_DIR").map(PathBuf::from))
-        .unwrap_or_else(default_godot_user_data_dir);
-    let settings_path = user_data_dir
-        .join("app_userdata")
-        .join(project_name)
-        .join("mcp_settings.cfg");
-    if !settings_path.is_file() {
-        return Ok(None);
-    }
-    parse_godot_mcp_settings(&settings_path).map(Some)
-}
-
-fn read_project_name(project_path: &Path) -> Result<Option<String>, CliError> {
-    let project_file = if project_path.is_file() {
-        project_path.to_path_buf()
+    let project_root = if project_path.is_file() {
+        project_path.parent().unwrap_or(project_path)
     } else {
-        project_path.join("project.godot")
+        project_path
     };
-    if !project_file.is_file() {
+    let token_path = project_root.join(".gdmcp").join("token");
+    if !token_path.is_file() {
         return Ok(None);
     }
-    let content = fs::read_to_string(project_file)?;
-    Ok(content.lines().find_map(|line| {
-        let line = line.trim();
-        let value = line.strip_prefix("config/name=")?.trim();
-        Some(unquote_godot_value(value))
-    }))
-}
-
-fn unquote_godot_value(value: &str) -> String {
-    let value = value.trim();
-    if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
-        value[1..value.len() - 1].replace("\\\"", "\"")
-    } else {
-        value.to_string()
+    let token = fs::read_to_string(&token_path)?.trim().to_string();
+    if token.len() < 16 {
+        return Err(CliError::Configuration(format!(
+            "{} must contain a token of at least 16 characters",
+            token_path.display()
+        )));
     }
-}
-
-fn parse_godot_mcp_settings(path: &Path) -> Result<GodotMcpSettings, CliError> {
-    let content = fs::read_to_string(path)?;
-    let mut in_settings = false;
-    let mut settings = GodotMcpSettings::default();
-    for line in content.lines() {
-        let line = line.trim();
-        if line.starts_with('[') && line.ends_with(']') {
-            in_settings = &line[1..line.len() - 1] == "settings";
-            continue;
-        }
-        if !in_settings {
-            continue;
-        }
-        let Some((key, raw_value)) = line.split_once('=') else {
-            continue;
-        };
-        match key.trim() {
-            "transport_mode" => {
-                settings.transport_mode = match unquote_godot_value(raw_value).as_str() {
-                    "http" => Some(TransportMode::Http),
-                    "stdio" => Some(TransportMode::Stdio),
-                    _ => None,
-                };
-            }
-            "http_port" => {
-                settings.http_port = raw_value
-                    .trim()
-                    .parse::<u16>()
-                    .ok()
-                    .filter(|port| (1024..=65535).contains(port));
-            }
-            _ => {}
-        }
-    }
-    Ok(settings)
-}
-
-fn default_godot_user_data_dir() -> PathBuf {
-    if cfg!(target_os = "windows") {
-        return env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("Godot");
-    }
-    if cfg!(target_os = "macos") {
-        return env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("Library")
-            .join("Application Support")
-            .join("Godot");
-    }
-    env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("godot")
+    Ok(Some(token))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    use tempfile::NamedTempFile;
 
     #[test]
-    fn godot_http_settings_override_the_builtin_port() {
-        let settings = GodotMcpSettings {
-            transport_mode: Some(TransportMode::Http),
-            http_port: Some(19100),
-        };
+    fn reads_and_trims_a_project_token() {
+        let project = tempfile::tempdir().unwrap();
+        let token_dir = project.path().join(".gdmcp");
+        fs::create_dir_all(&token_dir).unwrap();
+        fs::write(token_dir.join("token"), "project-token-0123456789\n").unwrap();
+
         assert_eq!(
-            godot_settings_base_url(Some(settings)).as_deref(),
-            Some("http://127.0.0.1:19100")
+            load_project_token(Some(project.path())).unwrap().as_deref(),
+            Some("project-token-0123456789")
         );
     }
 
     #[test]
-    fn stdio_settings_do_not_create_an_http_endpoint() {
-        let settings = GodotMcpSettings {
-            transport_mode: Some(TransportMode::Stdio),
-            http_port: Some(19100),
-        };
-        assert_eq!(godot_settings_base_url(Some(settings)), None);
-    }
+    fn rejects_a_short_project_token() {
+        let project = tempfile::tempdir().unwrap();
+        let token_dir = project.path().join(".gdmcp");
+        fs::create_dir_all(&token_dir).unwrap();
+        fs::write(token_dir.join("token"), "too-short").unwrap();
 
-    #[test]
-    fn parses_the_godot_settings_section() {
-        let mut file = NamedTempFile::new().unwrap();
-        writeln!(file, "[settings]\ntransport_mode=\"http\"\nhttp_port=19101").unwrap();
-        let settings = parse_godot_mcp_settings(file.path()).unwrap();
-        assert_eq!(settings.transport_mode, Some(TransportMode::Http));
-        assert_eq!(settings.http_port, Some(19101));
-    }
-
-    #[test]
-    fn missing_godot_settings_keys_use_plugin_defaults() {
-        let mut file = NamedTempFile::new().unwrap();
-        writeln!(file, "[settings]\nhttp_port=19102").unwrap();
-        let settings = parse_godot_mcp_settings(file.path()).unwrap();
-        assert_eq!(settings.transport_mode, Some(TransportMode::Http));
-        assert_eq!(settings.http_port, Some(19102));
-    }
-
-    #[test]
-    fn reads_the_project_name_from_project_godot() {
-        let mut file = NamedTempFile::new().unwrap();
-        writeln!(file, "config/name=\"Example Project\"").unwrap();
-        assert_eq!(
-            read_project_name(file.path()).unwrap(),
-            Some("Example Project".to_string())
-        );
+        assert!(matches!(
+            load_project_token(Some(project.path())),
+            Err(CliError::Configuration(_))
+        ));
     }
 }

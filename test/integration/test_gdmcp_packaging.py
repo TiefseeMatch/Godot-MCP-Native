@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -14,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CLI_ROOT = REPO_ROOT / "cli" / "gdmcp"
 SCRIPTS_ROOT = CLI_ROOT / "scripts"
 PACKAGING_ROOT = CLI_ROOT / "packaging"
+PACKAGE_VERSION = tomllib.loads((CLI_ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 
 
 def run_powershell(script: Path, *arguments: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -188,7 +190,7 @@ class GdmcpPackagingTests(unittest.TestCase):
             result = run_powershell(
                 script,
                 "-Version",
-                "0.1.0",
+                PACKAGE_VERSION,
                 "-Target",
                 "test-target",
                 "-OutputDir",
@@ -197,7 +199,7 @@ class GdmcpPackagingTests(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 0, combined_output(result))
-            archives = list(output_dir.glob("gdmcp-0.1.0-test-target.zip"))
+            archives = list(output_dir.glob(f"gdmcp-{PACKAGE_VERSION}-test-target.zip"))
             self.assertEqual(len(archives), 1)
             with zipfile.ZipFile(archives[0]) as archive:
                 names = set(archive.namelist())

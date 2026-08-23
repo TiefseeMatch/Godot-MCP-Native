@@ -100,6 +100,7 @@ var _native_server: RefCounted = null
 var _main_panel: Control = null
 var _editor_interface: EditorInterface = null
 var _mcp_server_mode: bool = false
+var _managed_project_token_ready: bool = false
 var _tool_instances: Dictionary = {}
 var _debugger_bridge: MCPDebuggerBridge = null
 
@@ -119,19 +120,10 @@ const TOOL_SCRIPT_PATHS: Dictionary = {
 func _enter_tree() -> void:
 	_log_info("Godot Native MCP Plugin entering tree...")
 
-	# Load persisted config (mcp_settings.cfg) onto the exported properties
-	# before the server is created, so headless `--mcp-server` mode honors the
-	# port/transport/auth set via the editor UI. The @export setters guard on
-	# `_native_server` (still null here), so this only stores values; the
-	# set_* calls below apply them to the server.
-	#
-	# Command-line overrides (--mcp-port / --mcp-transport) are NOT applied
-	# here: the main-screen panel created below runs _load_settings() during
-	# _enter_tree, which re-assigns the persisted port to the server through
-	# the http_port setter and would clobber an override applied this early.
-	# Overrides are applied last, inside _start_native_server(), right before
-	# the port is bound. Precedence: @export default < persisted cfg < cmd line.
+	# Load the panel settings first, then replace the network and auth values
+	# with the project-managed contract before constructing the server.
 	_apply_persisted_settings()
+	_managed_project_token_ready = _apply_managed_project_settings()
 
 	Engine.set_meta("GodotMCPPlugin", self)
 	
@@ -162,13 +154,7 @@ func _enter_tree() -> void:
 	_native_server.set_http_port(http_port)
 	_log_info("HTTP port set to: " + str(http_port))
 	
-	# 如果启用了认证，创建认证管理器
-	if auth_enabled and transport_mode == "http":
-		var auth_manager: McpAuthManager = McpAuthManager.new()
-		auth_manager.set_token(auth_token)
-		auth_manager.set_enabled(true)
-		_native_server.set_auth_manager(auth_manager)
-		_log_info("Auth manager created and enabled")
+	_configure_auth_manager()
 	
 	# 配置 SSE 和远程访问（仅 HTTP 模式）
 	if transport_mode == "http":
@@ -211,11 +197,14 @@ func _enter_tree() -> void:
 	
 	# 创建UI面板
 	_create_main_screen_panel()
+	_managed_project_token_ready = _apply_managed_project_settings()
 	
 	# 检测是否以MCP服务器模式启动
 	_mcp_server_mode = "--mcp-server" in OS.get_cmdline_user_args()
 	
-	if _mcp_server_mode:
+	if not _managed_project_token_ready:
+		_log_error("Managed MCP token is missing or invalid at res://.gdmcp/token")
+	elif _mcp_server_mode:
 		_log_info("MCP server mode detected via --mcp-server argument")
 		_start_native_server()
 	elif auto_start:
@@ -249,32 +238,9 @@ func _disable_plugin() -> void:
 	_remove_runtime_probe_autoload()
 
 
-## Parse MCP command-line overrides from user args (the tokens after the `--`
-## separator). Returns {"http_port": int, "transport_mode": String}. A port of
-## -1 and an empty transport mean "no override given". Out-of-range ports and
-## unknown transports are ignored, so a malformed argument can never break
-## startup. Pure/static so it can be unit-tested without EditorInterface.
-static func parse_mcp_overrides(args: PackedStringArray) -> Dictionary:
-	var port: int = -1
-	var transport: String = ""
-	for arg in args:
-		if arg.begins_with("--mcp-port="):
-			var p: int = arg.substr(len("--mcp-port=")).to_int()
-			if p >= 1024 and p <= 65535:
-				port = p
-		elif arg.begins_with("--mcp-transport="):
-			var t: String = arg.substr(len("--mcp-transport="))
-			if t == "http" or t == "stdio":
-				transport = t
-	return {"http_port": port, "transport_mode": transport}
-
-
-## Load persisted settings (mcp_settings.cfg) onto the exported properties
-## before the server is configured, so headless `--mcp-server` mode honors the
-## port/transport/auth set via the editor UI. Mirrors the panel _load_settings.
-## `user://` resolves under --user-data-dir, so each parallel instance reads its
-## own config. @export setters guard on `_native_server` (still null here), so
-## assigning is safe; the set_* calls later in _enter_tree apply the values.
+## Load persisted panel settings before server construction. Managed projects
+## replace transport, port, auth, remote-access and auto-start values immediately
+## afterward; log, security, rate-limit and SSE preferences remain persisted.
 func _apply_persisted_settings() -> void:
 	var mgr: MCPSettingsManager = MCPSettingsManager.new()
 	var s: Dictionary = mgr.load_settings()
@@ -304,20 +270,38 @@ func _apply_persisted_settings() -> void:
 		auto_start = s["auto_start"]
 	_log_info("Applied persisted settings: port=" + str(http_port) + " transport=" + transport_mode)
 
+func _apply_managed_project_settings() -> bool:
+	var manager: MCPSettingsManager = MCPSettingsManager.new()
+	var project_token: String = manager.load_project_token()
+	if project_token.is_empty():
+		return false
+	var settings: Dictionary = managed_server_settings(project_token)
+	transport_mode = settings["transport_mode"]
+	http_port = settings["http_port"]
+	auth_enabled = settings["auth_enabled"]
+	auth_token = settings["auth_token"]
+	allow_remote = settings["allow_remote"]
+	auto_start = settings["auto_start"]
+	return true
 
-## Apply command-line overrides on top of persisted/exported settings. The
-## command line wins, letting multiple MCP instances run with distinct ports
-## (--mcp-port=N) regardless of the persisted config.
-func _apply_cmdline_overrides() -> void:
-	var o: Dictionary = parse_mcp_overrides(OS.get_cmdline_user_args())
-	var port_override: int = int(o["http_port"])
-	var transport_override: String = o["transport_mode"]
-	if port_override >= 0:
-		http_port = port_override
-		_log_info("MCP port overridden via command line: " + str(http_port))
-	if transport_override != "":
-		transport_mode = transport_override
-		_log_info("MCP transport overridden via command line: " + transport_mode)
+static func managed_server_settings(project_token: String) -> Dictionary:
+	return {
+		"transport_mode": "http",
+		"http_port": 9080,
+		"auth_enabled": true,
+		"auth_token": project_token,
+		"allow_remote": false,
+		"auto_start": true,
+	}
+
+func _configure_auth_manager() -> void:
+	if not _native_server or not auth_enabled or transport_mode != "http":
+		return
+	var auth_manager: McpAuthManager = McpAuthManager.new()
+	auth_manager.set_token(auth_token)
+	auth_manager.set_enabled(true)
+	_native_server.set_auth_manager(auth_manager)
+	_log_info("Auth manager created and enabled")
 
 # ============================================================================
 # 插件配置（根据godot-dev-guide优化）
@@ -488,14 +472,13 @@ func _start_native_server() -> bool:
 		_log_warn("MCP Server already running")
 		return false
 
-	# Apply command-line overrides (--mcp-port / --mcp-transport) last, right
-	# before binding. The main-screen panel's _load_settings() runs during
-	# _enter_tree and re-pushes the persisted port onto the server via the
-	# http_port setter; applying the override here makes --mcp-port
-	# authoritative at bind time, so parallel headless instances can coexist on
-	# distinct ports regardless of mcp_settings.cfg. A pure no-op without
-	# overrides (parse_mcp_overrides returns -1 / "").
-	_apply_cmdline_overrides()
+	_managed_project_token_ready = _apply_managed_project_settings()
+	if not _managed_project_token_ready:
+		_log_error("Cannot start MCP server without res://.gdmcp/token")
+		return false
+	_native_server.set_transport_type(MCPServerCore.TransportType.TRANSPORT_HTTP)
+	_native_server.set_http_port(9080)
+	_configure_auth_manager()
 
 	_log_info("Starting native MCP server...")
 	var success: bool = _native_server.start()

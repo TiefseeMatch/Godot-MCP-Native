@@ -21,10 +21,6 @@ class CliInstallerContractTests(unittest.TestCase):
             config["targets"],
             {
                 "x86_64-pc-windows-msvc": "gdmcp.exe",
-                "x86_64-unknown-linux-gnu": "gdmcp",
-                "aarch64-unknown-linux-gnu": "gdmcp",
-                "aarch64-apple-darwin": "gdmcp",
-                "x86_64-apple-darwin": "gdmcp",
             },
         )
 
@@ -33,10 +29,7 @@ class CliInstallerContractTests(unittest.TestCase):
 
         self.assertIn("Engine.get_architecture_name()", installer)
         self.assertNotIn("OS.get_processor_name()", installer)
-        self.assertIn('"aarch64-unknown-linux-gnu"', installer)
-        self.assertIn('"aarch64-apple-darwin"', installer)
-        self.assertIn('"x86_64-apple-darwin"', installer)
-        self.assertIn('"x86_64-unknown-linux-gnu"', installer)
+        self.assertIn('"x86_64-pc-windows-msvc"', installer)
         self.assertIn('"install.ps1"', installer)
         self.assertIn('"install.sh"', installer)
         self.assertIn("OS.execute", installer)

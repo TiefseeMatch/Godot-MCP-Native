@@ -18,7 +18,7 @@
 
 ## 工具概述
 
-Godot MCP Native 实现了 **155 个工具**，分为 6 大类（含核心和补充工具）：
+Godot MCP Native 实现了 **156 个工具**，分为 6 大类（含核心和补充工具）：
 
 | 类别 | 核心工具 | 补充工具 | 总计 | 源文件 | 用途 |
 |------|----------|----------|------|--------|------|
@@ -27,7 +27,7 @@ Godot MCP Native 实现了 **155 个工具**，分为 6 大类（含核心和补
 | [Scene Tools](#scene-tools) | 4 | 4 | 8 | `scene_tools_native.gd` | 场景管理（创建、保存、打开、列出） |
 | [Editor Tools](#editor-tools) | 4 | 12 | 16 | `editor_tools_native.gd` | 编辑器操作（运行、停止、状态、截图、信号、导出、选择） |
 | [Debug Tools](#debug-tools) | 3 | 68 | 71 | `debug_tools_native.gd` | 调试和运行时（日志、断点、栈帧、Profiler、运行时探针、动画、音频、着色器、瓦片地图） |
-| [Project Tools](#project-tools) | 3 | 23 | 26 | `project_tools_native.gd` | 项目配置（信息、设置、测试、输入映射、自动加载、全局类、资源诊断） |
+| [Project Tools](#project-tools) | 4 | 23 | 27 | `project_tools_native.gd` | 项目配置（信息、设置、编辑器插件、测试、输入映射、自动加载、全局类、资源诊断） |
 
 ### Vibe Coding / 免打扰模式
 
@@ -3920,6 +3920,27 @@ Continue：恢复执行。
 
 ---
 
+### 156. set_editor_plugin_enabled
+
+按 `res://addons` 下的目录名启用或禁用已安装的编辑器插件。
+
+**参数**：
+| 参数 | 类型 | 必需 | 描述 |
+|------|------|------|------|
+| `plugin` | string | 是 | 插件目录名，例如 `godot_mcp` |
+| `enabled` | boolean | 是 | 目标启用状态 |
+
+**返回值**：
+| 字段 | 类型 | 描述 |
+|------|------|------|
+| `plugin` | string | 插件目录名 |
+| `enabled` | boolean | 最终启用状态 |
+| `changed` | boolean | 本次调用是否改变了状态 |
+
+**注解**：`readOnlyHint=false`, `destructiveHint=true`, `idempotentHint=true`, `openWorldHint=false`
+
+---
+
 ## 通用数据类型
 
 ### Vector2
@@ -4019,7 +4040,7 @@ Continue：恢复执行。
 
 ## 总结
 
-本手册详细说明了 Godot MCP Native 项目的所有核心工具及部分补充工具。项目共 **155 个工具**（30 核心 + 125 补充），所有工具均可通过 MCP 工具管理面板按分组动态启用/禁用。补充工具（`*-Advanced` 分组）默认不启用，需在工具管理面板中手动开启。
+本手册详细说明了 Godot MCP Native 项目的所有核心工具及部分补充工具。项目共 **156 个工具**（31 核心 + 125 补充），所有工具均可通过 MCP 工具管理面板按分组动态启用/禁用。补充工具（`*-Advanced` 分组）默认不启用，需在工具管理面板中手动开启。
 
 **提示**：
 - 使用 `tools/list` 方法获取所有工具的实时列表和完整 JSON Schema

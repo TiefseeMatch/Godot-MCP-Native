@@ -61,8 +61,8 @@ jobs:
           release_config = json.loads(Path("addons/godot_mcp/cli_release.json").read_text(encoding="utf-8"))
           release_version = str(release_config.get("version", ""))
 
-          if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", cargo_version) is None:
-              raise SystemExit(f"Cargo.toml version is not X.Y.Z: {cargo_version}")
+          if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?", cargo_version) is None:
+              raise SystemExit(f"Cargo.toml version is not SemVer: {cargo_version}")
 
           versions = {
               "cli/gdmcp/Cargo.toml": cargo_version,
@@ -131,18 +131,6 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             executable: gdmcp.exe
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            executable: gdmcp
-          - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-            executable: gdmcp
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            executable: gdmcp
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-            executable: gdmcp
     runs-on: ${{ matrix.os }}
     name: Build CLI (${{ matrix.target }})
     steps:
@@ -342,10 +330,6 @@ jobs:
           expected = {
               f"godot-mcp-native-{version}.zip",
               f"gdmcp-{version}-x86_64-pc-windows-msvc.zip",
-              f"gdmcp-{version}-x86_64-unknown-linux-gnu.zip",
-              f"gdmcp-{version}-aarch64-unknown-linux-gnu.zip",
-              f"gdmcp-{version}-aarch64-apple-darwin.zip",
-              f"gdmcp-{version}-x86_64-apple-darwin.zip",
           }
           files = [path for path in root.rglob("*") if path.is_file()]
           names = {path.name for path in files}
@@ -394,8 +378,8 @@ jobs:
           fi
 
           mapfile -t assets < <(find release-assets -maxdepth 1 -type f -name '*.zip' -print | sort)
-          if [[ ${#assets[@]} -ne 6 ]]; then
-            echo "::error::Expected six validated release assets, found ${#assets[@]}."
+          if [[ ${#assets[@]} -ne 2 ]]; then
+            echo "::error::Expected two validated release assets, found ${#assets[@]}."
             exit 1
           fi
 

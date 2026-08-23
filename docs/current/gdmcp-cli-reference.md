@@ -144,16 +144,16 @@ High-level destructive commands require `--apply` locally before any network req
 
 ## Configuration
 
-Precedence is explicit command-line options, environment variables, the CLI's OS-specific config file, the Godot project's persisted MCP settings, then defaults. Supported environment variables are `GODOT_MCP_URL`, `GODOT_MCP_TOKEN`, `GODOT_MCP_TIMEOUT`, `GODOT_MCP_PROJECT_PATH`, and `GODOT_USER_DATA_DIR`. `--token-env` selects a different token variable.
+For a managed project, run inside the project directory or pass
+`--project-path`. The CLI reads `.gdmcp/token`, requires at least 16 characters,
+and connects to `http://127.0.0.1:9080`. A missing or invalid token is a
+configuration error before any network request is sent.
 
-When the CLI runs from a Godot project directory (or when `--project-path` is
-provided), it reads the project's `mcp_settings.cfg` and uses its `http_port`
-when `transport_mode` is `http`. This removes the need to repeat a custom MCP
-port in every CLI invocation. `--godot-user-data-dir` is available when Godot
-was started with a custom user-data directory. An explicit `--url`,
-`GODOT_MCP_URL`, or CLI `config.toml` URL still takes precedence over the
-auto-discovered project setting. Stdio projects are not treated as HTTP
-endpoints and fall back to the normal URL resolution chain.
+An explicit `--url`, `GODOT_MCP_URL`, or CLI `config.toml` URL selects an
+unmanaged endpoint and bypasses the project-token requirement. Supply its
+token through `GODOT_MCP_TOKEN` or the variable selected by `--token-env` when
+that endpoint requires authentication. `GODOT_MCP_TIMEOUT` and
+`GODOT_MCP_PROJECT_PATH` remain supported.
 
 ## Development and release distribution
 
@@ -171,7 +171,7 @@ PowerShell packaging example:
 
 The checked-in `cli/gdmcp/Cargo.lock` and `cli/gdmcp/rust-toolchain.toml` make the development and packaging inputs explicit.
 
-Windows PowerShell development, packaging, and release installation flows have been validated. Linux and macOS POSIX shell flows are included but remain unverified end-to-end.
+This managed release publishes and validates the Windows x86-64 package only.
 
 ## Exit codes
 
