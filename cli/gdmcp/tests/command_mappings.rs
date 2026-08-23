@@ -225,9 +225,7 @@ fn scenes_tree_uses_the_cli_allowed_core_scene_tree_tool() {
     let (url, request_rx, server_thread) = spawn_mock_server();
     let mut command = Command::cargo_bin("gdmcp").unwrap();
     command
-        .args([
-            "--json", "--url", &url, "scenes", "tree", "--depth", "4",
-        ])
+        .args(["--json", "--url", &url, "scenes", "tree", "--depth", "4"])
         .assert()
         .success();
 
