@@ -30,7 +30,7 @@ pub fn run(client: &ApiClient, command: ScenesCommand) -> Result<Value, CliError
         ),
         ScenesCommand::Tree { depth, fields } => call(
             client,
-            "get_scene_structure",
+            "get_scene_tree",
             json!({"max_depth": depth.unwrap_or(6)}),
             false,
             false,

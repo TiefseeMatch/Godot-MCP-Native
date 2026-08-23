@@ -221,6 +221,21 @@ fn scenes_list_sends_limit_and_cursor_to_the_cli_api() {
 }
 
 #[test]
+fn scenes_tree_uses_the_cli_allowed_core_scene_tree_tool() {
+    let (url, request_rx, server_thread) = spawn_mock_server();
+    let mut command = Command::cargo_bin("gdmcp").unwrap();
+    command
+        .args(["--json", "--url", &url, "scenes", "tree", "--depth", "4"])
+        .assert()
+        .success();
+
+    let request = request_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(request.contains("/cli/v1/tools/get_scene_tree/execute"));
+    assert!(request.contains("\"max_depth\":4"));
+    server_thread.join().unwrap();
+}
+
+#[test]
 fn nodes_list_sends_limit_and_cursor_to_the_cli_api() {
     let (url, request_rx, server_thread) = spawn_mock_server();
     let mut command = Command::cargo_bin("gdmcp").unwrap();
